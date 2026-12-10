@@ -1455,6 +1455,7 @@
 
 		toggleButtons(true);
 
+		let saved = false;
 		try {
 			let response = await fetchWithTimeout(uri, {
 				headers: {
@@ -1467,6 +1468,7 @@
 			});
 			let json = await response.json();
 			if (response.status === 200 || response.status === 201) {
+				saved = true;
 				goBack(json);
 			} else if (response.status === 401) {
 				displayError('Session expired or logged out. Open another tab, log in and try again.');
@@ -1481,7 +1483,12 @@
 				throw err;
 			}
 		} finally {
-			toggleButtons(false);
+			// On success goBack() is navigating away: keep buttons disabled
+			// so a second click cannot save (and create) the item again.
+			// Only re-enable when the save failed and the user may retry.
+			if (!saved) {
+				toggleButtons(false);
+			}
 		}
 	}
 
@@ -1639,6 +1646,7 @@
 		console.log("Send to " + uri);
 		console.log(encoded);
 
+		let saved = false;
 		try {
 			response = await fetchWithTimeout(uri, {
 				headers: {
@@ -1651,6 +1659,7 @@
 			});
 
 			if (response.status === 204) {
+				saved = true;
 				goBack();
 			} else if (response.status === 401) {
 				displayError('Session expired or logged out. Open another tab, log in and try again.');
@@ -1667,7 +1676,12 @@
 				throw err;
 			}
 		} finally {
-			toggleButtons(false);
+			// On success goBack() is navigating away: keep buttons disabled
+			// so a second click cannot save again. Only re-enable when the
+			// save failed and the user may retry.
+			if (!saved) {
+				toggleButtons(false);
+			}
 		}
 	}
 
