@@ -1467,7 +1467,7 @@
 			});
 			let json = await response.json();
 			if (response.status === 200 || response.status === 201) {
-				goBack(json);
+				return goBack(json);
 			} else if (response.status === 401) {
 				displayError('Session expired or logged out. Open another tab, log in and try again.');
 			} else {
@@ -1528,7 +1528,7 @@
 
 				if (response.status === 204) {
 					if (isItem) {
-						goBack();
+						return goBack();
 					} else {
 						// The product is gone forever, we have to go somewhere "random"
 						window.location.href = '/';
@@ -1571,7 +1571,7 @@
 			});
 
 			if (response.status === 204) {
-				goBack();
+				return goBack();
 			} else if (response.status === 401) {
 				displayError('Session expired or logged out. Open another tab, log in and try again.');
 			} else {
@@ -1651,7 +1651,7 @@
 			});
 
 			if (response.status === 204) {
-				goBack();
+				return goBack();
 			} else if (response.status === 401) {
 				displayError('Session expired or logged out. Open another tab, log in and try again.');
 			} else {
