@@ -13,6 +13,12 @@ RUN docker-php-ext-install pdo_mysql
 RUN apk add libzip-dev
 RUN docker-php-ext-install zip
 
+# Install and enable APCu
+RUN apk add --no-cache --virtual .apcu-build-deps $PHPIZE_DEPS \
+    && pecl install apcu-5.1.28 \
+    && docker-php-ext-enable apcu \
+    && apk del .apcu-build-deps
+
 # Create server root directory and enter it
 RUN mkdir -p /var/www/html
 WORKDIR /var/www/html
