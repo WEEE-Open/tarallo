@@ -82,6 +82,10 @@ endif; ?>
 				<button class="btn btn-outline-secondary btn-sm btn-item move" role="button" data-code="<?= $code_escaped ?>">
 					<i class="fa fa-map-pin"></i>&nbsp;Move
 				</button>
+				<?php else : ?>
+				<button class="btn btn-danger white-text btn-sm btn-item move" role="button" data-code="<?= $code_escaped ?>">
+					<i class="fa fa-map-pin"></i>&nbsp;Restore
+				</button>
 				<?php endif ?>
 				<a class="btn btn-outline-secondary btn-sm btn-item" role="button" href="/item/<?= $code_rawurlencoded ?>/history">
 					<i class="fa fa-history"></i>&nbsp;History

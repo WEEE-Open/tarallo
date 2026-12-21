@@ -191,7 +191,7 @@ final class ItemDAO extends DAO
 	public function itemVisible(ItemWithCode $item): bool
 	{
 		$deleted = $this->itemIsDeleted($item);
-		if ($deleted === false) {
+		if ($deleted === null || $deleted === false) {
 			return true;
 		}
 

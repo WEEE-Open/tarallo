@@ -9,8 +9,76 @@
 	let quickMoveDo = quickMove.getElementsByClassName('do')[0];
 	let quickMoveSwap = quickMove.getElementsByClassName('swap')[0];
 
-	for (let message of quickMove.getElementsByClassName('message')) {
-		message.classList.add('d-none');
+	let timeOutSeconds = 10000;
+	let slowTimer = null;
+	let cancelProcess = false;
+
+	const alerts = {
+		ok: quickMove.querySelector('.alert.alert-success'),
+		warning: quickMove.querySelector('.alert.alert-warning'),
+		error: quickMove.querySelector('.alert.alert-danger'),
+	};
+
+	function hideAlerts() {
+		for (let alert of quickMove.getElementsByClassName('alert')) alert.classList.add('d-none');
+	}
+
+	function showAlert(type, content, undo = null) {
+		hideAlerts();
+		const target = alerts[type];
+		
+		if(typeof content === "string") target.textContent = content;
+		else target.replaceChildren(content, " ", undo);
+		
+		target.classList.remove('d-none');
+	}
+	
+	function successMessage(json) {
+		let okText = document.createElement("span");
+		let destination = createItemLink(json.to);
+		let item = createItemLink(json.code);
+		// Moved ... from ... to
+		if (json.moved) {
+			okText.append("Moved \"", item);
+			if (json.from !== null) okText.append("\" from ", createItemLink(json.from));
+			okText.append(" to ");
+		} else {
+			okText.append(destination, `\"${json.code}\" is already in `);
+		}
+		// Destination
+		okText.append(destination);
+		if (typeof json.actual !== 'undefined') okText.append(" (", createItemLink(json.actual), ")");
+		
+		return okText;
+	}
+
+	function createUndoButton(json)
+	{
+		const undo = document.createElement("button");
+		undo.textContent = "Undo";
+			undo.classList.add('btn', 'btn-primary')
+			undo.style.padding = "0.2em 0.4em";
+			undo.style.margin = "-0.4em";
+			undo.addEventListener('click', async(e) => {
+				e.preventDefault();
+				e.stopPropagation();
+
+				let code = json['code'];
+				let parent = json['from'];
+
+				waitingPopUp();
+				
+				return await moveInternal(code, parent, false, false, true);
+			});
+		
+		return undo;
+	}
+
+	function createItemLink(code) {
+		const link = document.createElement('a');
+		link.textContent = code;
+		link.href = '/item/' + encodeURIComponent(code);
+		return link;
 	}
 
 	for (let el of document.querySelectorAll('.itembuttons .move')) {
@@ -58,151 +126,83 @@
 		quickMoveLocation.value = temp;
 	});
 
-	async function moveInternal(code, parent, moveAcrossTrees = false)
+	async function moveInternal(code, parent, deleteFlag, lostFlag, moveAcrossTrees = false)
 	{
-		for (let message of quickMove.getElementsByClassName('alert')) {
-			message.classList.add('d-none');
-		}
+		hideAlerts();
 
-		let response = await fetch('/v2/items/' + encodeURIComponent(code) + '/parent' + (moveAcrossTrees ? '?moveAcrossTrees=true' : ''), {
-			headers: {
-				'Accept': 'application/json',
-				'Content-Type': 'application/json'
-			},
-			method: 'PUT',
-			body: JSON.stringify(parent)
-		});
-
-		let ok = quickMove.querySelector('.alert.alert-success');
-		let warning = quickMove.querySelector('.alert.alert-warning');
-		let error = quickMove.querySelector('.alert.alert-danger');
-
-		let json;
-
+		if(deleteFlag || lostFlag) waitingPopUp();
+		
+		// items in the url is for both active items and lost items
+		let items = deleteFlag ? "deleted" : "items";
 		try {
-			json = await response.json();
-		} catch (e) {
-			console.log(response);
-			error.classList.remove('d-none');
-			throw e;
-		}
+			let response = await fetch(`/v2/${items}/` + encodeURIComponent(code) + '/parent' + (moveAcrossTrees ? '?moveAcrossTrees=true' : ''), {
+				headers: {
+					'Accept': 'application/json',
+					'Content-Type': 'application/json'
+				},
+				method: 'PUT',
+				body: JSON.stringify(parent)
+			});
 
-		if (response.ok) {
-			while (ok.lastChild) {
-				ok.removeChild(ok.lastChild);
-			}
-
-			let okText = document.createElement("span");
-			ok.append(okText);
-			let destination = document.createElement('a');
-			destination.textContent = json['to'];
-			destination.href = '/item/' + encodeURIComponent(json['to']);
-			let item = document.createElement('a');
-			item.textContent = json['code'];
-			item.href = '/item/' + encodeURIComponent(json['code']);
-			// Moved ... from ... to
-			if (json['moved']) {
-				okText.append(document.createTextNode("Moved "));
-				okText.append(item)
-				if (json['from'] !== null) {
-					okText.append(document.createTextNode(" from "));
-					let source = document.createElement('a');
-					source.textContent = json['from'];
-					source.href = '/item/' + encodeURIComponent(json['from']);
-					okText.append(source)
+			if(!cancelProcess) {
+				let json;
+				try {
+					json = await response.json();
+				} catch (e) {
+					console.error(response);
+					showAlert('error', 'Invalid server response');
+					return false;
 				}
-				okText.append(document.createTextNode(" to "));
-			} else {
-				okText.append(item)
-				okText.append(document.createTextNode(" already in "));
-			}
-			// Destination
-			okText.append(destination);
-			if (typeof json['actual'] !== 'undefined') {
-				let finalDestination = document.createElement('a');
-				finalDestination.textContent = json['actual'];
-				finalDestination.href = '/item/' + encodeURIComponent(json['actual']);
 
-				okText.append(document.createTextNode(" ("));
-				okText.append(finalDestination);
-				okText.append(document.createTextNode(")"));
-			}
-			// Undo button
-			if (json['moved']) {
-				ok.append(document.createTextNode(" "));
-				let undo = document.createElement("button");
-				undo.textContent = "Undo";
-				undo.classList.add('btn', 'btn-primary')
-				undo.style.padding = "0.2em 0.4em";
-				undo.style.margin = "-0.4em";
-				undo.addEventListener('click', async(e) => {
-					e.preventDefault();
-					e.stopPropagation();
-
-					let code = json['code'];
-					let parent = json['from'];
-
-					return await moveInternal(code, parent, true);
-				});
-				ok.append(undo);
-			}
-
-			ok.classList.remove('d-none');
-			return true;
-		}
-
-		let errorText;
-		//form.classList.add('was-validated');
-		if (response.status === 404 && 'item' in json) {
-			if (json.item === parent) {
-				errorText = `Item ${parent} doesn't exist`;
-				quickMoveLocation.setCustomValidity(errorText);
-			} else {
-				errorText = `Item ${code} doesn't exist`;
-				quickMoveCode.setCustomValidity(errorText);
-			}
-			warning.classList.remove('d-none');
-			warning.textContent = errorText;
-		} else if (response.status === 401) {
-			warning.classList.remove('d-none');
-			warning.textContent = 'Session expired or logged out. Open another tab, log in and try again.';
-		} else if (response.status === 400 && json.exception === 'WEEEOpen\\Tarallo\\ItemNestingException' && 'item' in json && 'other_item' in json) {
-			if ('message' in json) {
-				errorText = `Cannot place ${json.item} inside ${json.other_item}: ${json.message}`;
-			} else {
-				errorText = `Cannot place ${json.item} inside ${json.other_item}`;
-			}
-			warning.classList.remove('d-none');
-			warning.textContent = errorText;
-		} else if (response.status === 403) {
-			swal({
-				title: "You are trying to move an item from a tree to another, confirm?",
-				icon: "info",
-				buttons: {
-					cancel: {
-						text: "Cancel",
-						visible: true,
-
-					},
-					confirm: {
-						text: "Move anyway",
-						closeModal: false,
+				if (response.ok) {
+					let undo = (!json['moved']|| deleteFlag || lostFlag) ? '' : createUndoButton(json);
+					showAlert('ok', successMessage(json), undo);
+					if (deleteFlag || lostFlag) {
+						swal({
+							icon: "success",
+							title: "Success",
+							text: "You will be redirected shortly",
+							button: false
+						});
+						setTimeout(() => {
+							location.reload();
+						}, 2000);
 					}
+					else swal.close();
+
+					clearWaitingPopUp();
+
+					return true;
 				}
-			}).then(async(value) => {
-				if (value == null || value == "") {
-					swal.close();
-				} else {
-					await moveInternal(code, parent, true);
-					swal({
-						icon: "success",
-						title: "Success"
-					});
+
+				let errorText;
+				//form.classList.add('was-validated');
+				if (response.status === 404 && 'item' in json) {
+					errorText = `Destination \"${parent}\" doesn't exist`;
+					quickMoveLocation.setCustomValidity(errorText);
+					showAlert('warning', errorText);
+				} else if (response.status === 401) {
+					showAlert('warning', 'Session expired or logged out. Open another tab, log in and try again.');
+				} else if (response.status === 400 && json.exception === 'WEEEOpen\\Tarallo\\ItemNestingException' && 'item' in json && 'other_item' in json) {
+					if ('message' in json) {
+						errorText = `Cannot place \"${json.item}\" inside \"${json.other_item}\": ${json.message}`;
+					} else {
+						errorText = `Cannot place \"${json.item}\" inside \"${json.other_item}\"`;
+					}
+					showAlert('warning', errorText);
+				} else if (response.status === 403) {
+					showAlert('warning', `Destination \"${parent}\" doesn't exist`);
 				}
-			})
-		} else {
-			error.classList.remove('d-none');
+
+				swal.close();
+			}
+		} catch (e) {
+			clearWaitingPopUp();
+			slowConnectionError();
 		}
+
+		clearWaitingPopUp();
+
 		return false;
 	}
 
@@ -223,8 +223,64 @@
 
 		let code = quickMoveCode.value;
 		let parent = quickMoveLocation.value;
+		let deleteFlag = false;
+		let lostFlag = false;
 
-		return await moveInternal(code, parent);
+		waitingPopUp();
+
+		try{
+			const response = await fetch('/v2/items/' + encodeURIComponent(code));
+			if (!cancelProcess) {
+				if (response.status === 410) {
+					deleteFlag = true;
+				} else if(response.status === 200) {
+					let lostData = await response.json();
+					lostFlag = lostData['lost_at'] !== undefined;
+				} else {
+					showAlert('warning', `Item \"${code}\" doesn't exist`);
+					swal.close();
+					clearWaitingPopUp();
+					return false;
+				}
+
+				clearWaitingPopUp();
+
+				if (deleteFlag || lostFlag) {
+					let title = deleteFlag ? "Restore?" : "Found it?";
+					let text = deleteFlag ? "Restore" : "Found it";
+					return swal({
+						title: `${title}`,
+						icon: "info",
+						buttons: {
+							cancel: {
+								text: "Cancel",
+								visible: true,
+
+							},
+							confirm: {
+								text: `${text}`,
+								closeModal: false,
+							}
+						}
+					}).then(async(value) => {
+						if (value == null || value == "") {
+							swal.close();
+						} else {
+							if (!(await moveInternal(code, parent, deleteFlag, lostFlag, true)) && !cancelProcess) {
+								swal({
+									icon: "error",
+									title: "Failed"
+								});
+							}
+						}
+					})}
+			}
+		} catch(e) {
+			clearWaitingPopUp();
+			slowConnectionError();
+		}
+
+		if (!cancelProcess) return moveInternal(code, parent, deleteFlag, lostFlag);
 	});
 
 	quickMove.addEventListener('keydown', function (e) {
@@ -258,5 +314,55 @@
 	{
 		let summary = e.target.parentElement.querySelector('.summary');
 		summary.classList.toggle('open');
+	}
+
+	function waitingPopUp() {
+		cancelProcess = false;
+
+		const spinner = document.createElement('div');
+		spinner.className = 'spinner-border text-primary my-2';
+		spinner.setAttribute('role', 'status');
+
+		swal({
+			title: 'Processing...',
+			icon: 'info',
+			content: spinner,
+			closeOnClickOutside: false,
+			closeOnEsc: false,
+			button: false
+		});
+
+		clearTimeout(slowTimer);
+		slowTimer = setTimeout(() => {
+			cancelProcess = true;
+			slowConnectionError();
+		}, timeOutSeconds);
+	}
+
+	function clearWaitingPopUp() {
+		clearTimeout(slowTimer);
+		slowTimer = null;
+	}
+
+	function slowConnectionError() {
+		cancelProcess = true;
+		
+		const wrapper = document.createElement('div');
+
+		const icon = document.createElement('i');
+		icon.className = 'bi bi-exclamation-triangle fs-1 text-warning my-2';
+
+		const text = document.createElement('div');
+		text.style.fontSize = '1.5rem';
+		text.textContent = 'Please try again!';
+
+		wrapper.append(icon, text);
+
+		swal({
+			title: 'Something went wrong',
+			icon: 'warning',
+			content: wrapper,
+			button: "Ok"
+		});
 	}
 }());

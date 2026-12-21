@@ -30,6 +30,7 @@ use WEEEOpen\Tarallo\ItemPrefixerException;
 use WEEEOpen\Tarallo\Normalization;
 use WEEEOpen\Tarallo\ItemWithCode;
 use WEEEOpen\Tarallo\NotFoundException;
+use WEEEOpen\Tarallo\NonExistentAnymore;
 use WEEEOpen\Tarallo\Product;
 use WEEEOpen\Tarallo\ProductCode;
 use WEEEOpen\Tarallo\ProductException;
@@ -64,7 +65,6 @@ class Controller implements RequestHandlerInterface
 		$id = Validation::validateOptionalString($parameters, 'id');
 		$token = Validation::validateOptionalString($parameters, 'token');
 		$depth = Validation::validateOptionalString($query, 'depth');
-
 		if ($id === null) {
 			throw new \LogicException('Not implemented');
 		} else {
@@ -75,7 +75,7 @@ class Controller implements RequestHandlerInterface
 			}
 
 			if (!$db->itemDAO()->itemVisible($item)) {
-				throw new NotFoundException();
+				throw new NonExistentAnymore();
 			}
 			$data = $db->itemDAO()->getItem($item, $token, $depth);
 			if (isset($query['separate'])) {
@@ -138,7 +138,7 @@ class Controller implements RequestHandlerInterface
 		$deleted = $db->itemDAO()->itemDeletedAt($item);
 
 		if ($deleted === null) {
-			throw new NotFoundException();
+			throw new NotFoundException($id);
 		} else {
 			$data = (new \DateTime($deleted, new \DateTimeZone('UTC')))->format('c');
 			// TODO: wrap into something
