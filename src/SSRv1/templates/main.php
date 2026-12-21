@@ -53,7 +53,9 @@ $tooltips = $tooltips ?? false;
 	<?php endif ?>
 	<?php if ($user !== null) : ?>
 	<div class="ml-auto">
-		<span class="mr-2 navbar-text">Logged in as <?= $this->e($user->cn) ?> (<?= $this->e($user->uid) ?>)</span><a class="btn btn-outline-secondary btn-sm" href="/logout">Logout</a>
+		<span class="mr-2 navbar-text">Logged in as <?= $this->e($user->cn) ?> (<?= $this->e($user->uid) ?>)</span>
+		<a class="btn btn-danger btn-sm" href="https://github.com/WEEE-Open/tarallo/issues/new" target="_blank" rel="noopener noreferrer" title="Add an issue on GitHub">Open Issue</a>
+		<a class="btn btn-outline-secondary btn-sm" href="/logout">Logout</a>
 	</div>
 	<?php endif ?>
 </nav>
